@@ -117,7 +117,7 @@ type Identity struct {
 func (v *Verifier) GetIdentity(ctx context.Context, rawJWT string) (*Identity, error) {
 	var id Identity
 	// get the web signature of the raw jwt
-	sig, err := jose.ParseSigned(rawJWT, allowedSignatureAlgorithms)
+	sig, err := jose.ParseSignedCompact(rawJWT, allowedSignatureAlgorithms)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse Pomerium JWT assertion: %w", err)
 	}
