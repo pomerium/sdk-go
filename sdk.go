@@ -15,9 +15,11 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 )
 
-// allowedSignatureAlgorithms are the signature algorithms Pomerium signs JWT
-// assertions with: ES256 for an EC P-256 signing key, RS256 for an RSA one.
-var allowedSignatureAlgorithms = []jose.SignatureAlgorithm{jose.ES256, jose.RS256}
+var allowedSignatureAlgorithms = []jose.SignatureAlgorithm{
+	jose.RS256, jose.RS384, jose.RS512,
+	jose.ES256, jose.ES384, jose.ES512,
+	jose.MLDSA44, jose.MLDSA65, jose.MLDSA87,
+}
 
 // errors
 var (
@@ -117,7 +119,7 @@ type Identity struct {
 func (v *Verifier) GetIdentity(ctx context.Context, rawJWT string) (*Identity, error) {
 	var id Identity
 	// get the web signature of the raw jwt
-	sig, err := jose.ParseSigned(rawJWT, allowedSignatureAlgorithms)
+	sig, err := jose.ParseSignedCompact(rawJWT, allowedSignatureAlgorithms)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse Pomerium JWT assertion: %w", err)
 	}

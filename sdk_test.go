@@ -4,7 +4,9 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	cryptoRand "crypto/rand"
+	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -21,6 +23,132 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func BenchmarkVerify_ES256(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.ES256, func() (crypto.Signer, error) {
+		return ecdsa.GenerateKey(elliptic.P256(), cryptoRand.Reader)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_ES384(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.ES384, func() (crypto.Signer, error) {
+		return ecdsa.GenerateKey(elliptic.P384(), cryptoRand.Reader)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_ES512(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.ES512, func() (crypto.Signer, error) {
+		return ecdsa.GenerateKey(elliptic.P521(), cryptoRand.Reader)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS256_2048(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS256, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 2048)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS256_3084(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS256, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 3084)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS256_4096(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS256, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 4096)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS384_2048(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS384, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 2048)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS384_3084(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS384, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 3084)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS384_4096(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS384, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 4096)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS512_2048(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS512, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 2048)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS512_3084(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS512, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 3084)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_RS512_4096(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.RS512, func() (crypto.Signer, error) {
+		return rsa.GenerateKey(cryptoRand.Reader, 4096)
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_MLDSA44(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.MLDSA44, func() (crypto.Signer, error) {
+		return mldsa.GenerateKey(mldsa.MLDSA44())
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_MLDSA65(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.MLDSA65, func() (crypto.Signer, error) {
+		return mldsa.GenerateKey(mldsa.MLDSA65())
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func BenchmarkVerify_MLDSA87(b *testing.B) {
+	privateKey, signer := generateSigner(b, jose.MLDSA87, func() (crypto.Signer, error) {
+		return mldsa.GenerateKey(mldsa.MLDSA87())
+	})
+	benchmarkVerify(b, privateKey, signer)
+}
+
+func benchmarkVerify(b *testing.B, privateKey crypto.Signer, signer jose.Signer) {
+	b.Helper()
+	bs, err := json.Marshal(&Identity{
+		Name:   "Test User",
+		User:   "test-username",
+		Email:  "test@pomerium.com",
+		Groups: []string{"dev", "admin"},
+	})
+	require.NoError(b, err)
+	jws, err := signer.Sign(bs)
+	require.NoError(b, err)
+	serialized, err := jws.CompactSerialize()
+	require.NoError(b, err)
+	for b.Loop() {
+		sig, err := jose.ParseSignedCompact(serialized, allowedSignatureAlgorithms)
+		require.NoError(b, err)
+		_, err = sig.Verify(privateKey.Public())
+		require.NoError(b, err)
+	}
+}
 
 func TestVerifier_GetIdentity(t *testing.T) {
 	var jwks jose.JSONWebKeySet
@@ -198,4 +326,17 @@ func (c *mockCache) Add(keyID string, value *jose.JSONWebKey) {
 	}
 	c.keyIDs[slot] = keyID
 	c.data[keyID] = value
+}
+
+func generateSigner(tb testing.TB, alg jose.SignatureAlgorithm, generatePrivateKey func() (crypto.Signer, error)) (privateKey crypto.Signer, signer jose.Signer) {
+	var err error
+	privateKey, err = generatePrivateKey()
+	require.NoError(tb, err)
+	jwkPriv := jose.JSONWebKey{Key: privateKey, Use: "sig", Algorithm: string(alg)}
+	thumbprint, err := jwkPriv.Thumbprint(crypto.SHA256)
+	assert.NoError(tb, err)
+	jwkPriv.KeyID = base64.URLEncoding.EncodeToString(thumbprint)
+	signer, err = jose.NewSigner(jose.SigningKey{Algorithm: alg, Key: jwkPriv}, nil)
+	require.NoError(tb, err)
+	return privateKey, signer
 }
