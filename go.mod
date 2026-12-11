@@ -1,14 +1,14 @@
 module github.com/pomerium/sdk-go
 
-go 1.27.0
+go 1.27.4
 
 require (
 	connectrpc.com/connect v1.21.1
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/oapi-codegen/runtime v1.9.1
-	github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261208225326-aad6bfb407c6
-	github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261208225326-aad6bfb407c6
+	github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261210230724-502b51e97c3a
+	github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261210230724-502b51e97c3a
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/grpc v1.87.0-dev
 	google.golang.org/protobuf v1.36.12
@@ -28,10 +28,10 @@ require (
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/net v0.62.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
-	google.golang.org/genproto/googleapis/api v0.0.0-20261026165753-2ffab32bce7e // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261026165753-2ffab32bce7e // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+	google.golang.org/genproto/googleapis/api v0.0.0-20261123191846-1e707ab9fbc2 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2 // indirect
 )
