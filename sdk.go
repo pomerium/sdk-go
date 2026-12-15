@@ -42,9 +42,8 @@ const (
 	defaultMaxBodySize = 1024 * 1024 * 4
 )
 
-// A JWKFetcherFunc fetches JWKs for verification. Token will be a raw JWT
-// token that has not been verified. The Key ID comes from the unverified
-// token.
+// A JWKFetcherFunc fetches JWKs for verification. Token will be an
+// unverified JWT token. The Key ID comes from the unverified token.
 type JWKFetcherFunc func(ctx context.Context, token *jwt.JSONWebToken, keyID string) (*jose.JSONWebKey, error)
 
 // A Verifier is used to verify JWT tokens.
