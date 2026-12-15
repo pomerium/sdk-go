@@ -42,7 +42,9 @@ const (
 	defaultMaxBodySize = 1024 * 1024 * 4
 )
 
-// A JWKFetcherFunc fetches JWKs for verification.
+// A JWKFetcherFunc fetches JWKs for verification. Token will be a raw JWT
+// token that has not been verified. The Key ID comes from the unverified
+// token.
 type JWKFetcherFunc func(ctx context.Context, token *jwt.JSONWebToken, keyID string) (*jose.JSONWebKey, error)
 
 // A Verifier is used to verify JWT tokens.
@@ -57,10 +59,11 @@ type Verifier struct {
 // Options are the configurations for an attestation.
 type Options struct {
 	// JWKSEndpoint is the static JWKS endpoint to use. Either JWKSEndpoint or
-	// JWKFetcherFunc must be set.
+	// JWKFetcherFunc must be set and JWKSEndpoint takes priority.
 	JWKSEndpoint string
 	// JWKFetcherFunc is a function which will be used to fetch a JWK for the
-	// given token and key id. Either JWKSEndpoint or JWKFetcherFunc must be set.
+	// given token and key id. Either JWKSEndpoint or JWKFetcherFunc must be set
+	// and JWKSEndpoint takes priority.
 	JWKFetcherFunc JWKFetcherFunc
 	// Datastore is used to cache JSON Web Keys. If nil, a default in-memory
 	// implementation will be used.
@@ -177,7 +180,13 @@ func (v *Verifier) getJSONWebKeyFromToken(ctx context.Context, rawJWT string) (*
 	v.logger.DebugContext(ctx, "signing key not cached, fetching JWKS",
 		"key_id", h.KeyID)
 
-	return v.jwkFetcher(ctx, tok, h.KeyID)
+	jwk, err := v.jwkFetcher(ctx, tok, h.KeyID)
+	if err != nil {
+		return nil, err
+	}
+
+	v.datastore.Add(jwk.KeyID, jwk)
+	return jwk, nil
 }
 
 func (v *Verifier) fetchJWKSFromRemote(ctx context.Context, u, keyID string) (*jose.JSONWebKey, error) {
@@ -193,7 +202,6 @@ func (v *Verifier) fetchJWKSFromRemote(ctx context.Context, u, keyID string) (*j
 			found = true
 			foundKey = jwk
 		}
-		v.datastore.Add(jwk.KeyID, &jwk)
 	}
 	if !found {
 		return nil, ErrJWKNotFound
