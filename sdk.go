@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
@@ -41,24 +40,28 @@ type JSONWebKeyStore interface {
 
 const (
 	defaultMaxBodySize = 1024 * 1024 * 4
-	defaultJWKSPath    = "/.well-known/pomerium/jwks.json"
 )
+
+// A JWKFetcherFunc fetches JWKs for verification.
+type JWKFetcherFunc func(ctx context.Context, token *jwt.JSONWebToken, keyID string) (*jose.JSONWebKey, error)
 
 // A Verifier is used to verify JWT tokens.
 type Verifier struct {
-	staticJWKSEndpoint string
-	datastore          JSONWebKeyStore
-	logger             *slog.Logger
-	httpClient         *http.Client
-	expected           *jwt.Expected
+	datastore  JSONWebKeyStore
+	logger     *slog.Logger
+	httpClient *http.Client
+	expected   *jwt.Expected
+	jwkFetcher JWKFetcherFunc
 }
 
 // Options are the configurations for an attestation.
 type Options struct {
-	// JWKSEndpoint is the static JWKS endpoint to use.
-	// If unset, the JWKS endpoint will be inferred from the issuer claim on the
-	// unverified JWT. Any discovered keys will be trusted on first used (TOFU).
+	// JWKSEndpoint is the static JWKS endpoint to use. Either JWKSEndpoint or
+	// JWKFetcherFunc must be set.
 	JWKSEndpoint string
+	// JWKFetcherFunc is a function which will be used to fetch a JWK for the
+	// given token and key id. Either JWKSEndpoint or JWKFetcherFunc must be set.
+	JWKFetcherFunc JWKFetcherFunc
 	// Datastore is used to cache JSON Web Keys. If nil, a default in-memory
 	// implementation will be used.
 	Datastore JSONWebKeyStore
@@ -91,16 +94,21 @@ func New(o *Options) (*Verifier, error) {
 		v.httpClient = http.DefaultClient
 	}
 	if o.JWKSEndpoint != "" {
-		u, err := url.Parse(o.JWKSEndpoint)
+		_, err := url.Parse(o.JWKSEndpoint)
 		if err != nil {
 			return nil, err
 		}
-		v.staticJWKSEndpoint = u.String()
+		v.jwkFetcher = func(ctx context.Context, _ *jwt.JSONWebToken, keyID string) (*jose.JSONWebKey, error) {
+			return v.fetchJWKSFromRemote(ctx, o.JWKSEndpoint, keyID)
+		}
+	} else if o.JWKFetcherFunc != nil {
+		v.jwkFetcher = o.JWKFetcherFunc
+	} else {
+		return nil, fmt.Errorf("either JWKSEndpoint or JWKFetcherFunc must be set")
 	}
 	if o.Expected != nil {
 		v.expected = o.Expected
 	}
-
 	return &v, nil
 }
 
@@ -166,15 +174,10 @@ func (v *Verifier) getJSONWebKeyFromToken(ctx context.Context, rawJWT string) (*
 		return val, nil
 	}
 
-	verifyEndpoint, err := v.getVerifyEndpoint(tok)
-	if err != nil {
-		return nil, err
-	}
-
 	v.logger.DebugContext(ctx, "signing key not cached, fetching JWKS",
-		"key_id", h.KeyID, "endpoint", verifyEndpoint)
+		"key_id", h.KeyID)
 
-	return v.fetchJWKSFromRemote(ctx, verifyEndpoint, h.KeyID)
+	return v.jwkFetcher(ctx, tok, h.KeyID)
 }
 
 func (v *Verifier) fetchJWKSFromRemote(ctx context.Context, u, keyID string) (*jose.JSONWebKey, error) {
@@ -196,30 +199,4 @@ func (v *Verifier) fetchJWKSFromRemote(ctx context.Context, u, keyID string) (*j
 		return nil, ErrJWKNotFound
 	}
 	return &foundKey, nil
-}
-
-func (v *Verifier) getVerifyEndpoint(tok *jwt.JSONWebToken) (string, error) {
-	verifyEndpoint := v.staticJWKSEndpoint
-	if verifyEndpoint == "" {
-		out := jwt.Claims{}
-		if err := tok.UnsafeClaimsWithoutVerification(&out); err != nil {
-			return "", fmt.Errorf("couldn't get json web key: %w", err)
-		}
-
-		rawURL := out.Issuer
-		if !strings.HasPrefix(rawURL, "https://") && !strings.HasPrefix(rawURL, "http://") {
-			rawURL = "https://" + rawURL
-		}
-
-		u, err := url.Parse(rawURL)
-		if err != nil {
-			return "", fmt.Errorf("invalid issuer in JWT: %s", out.Issuer)
-		}
-		if u.Path == "" {
-			u.Path = defaultJWKSPath
-		}
-
-		verifyEndpoint = u.String()
-	}
-	return verifyEndpoint, nil
 }
