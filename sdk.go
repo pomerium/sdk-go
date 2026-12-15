@@ -185,7 +185,9 @@ func (v *Verifier) getJSONWebKeyFromToken(ctx context.Context, rawJWT string) (*
 		return nil, err
 	}
 
-	v.datastore.Add(jwk.KeyID, jwk)
+	if jwk != nil && jwk.KeyID == h.KeyID {
+		v.datastore.Add(jwk.KeyID, jwk)
+	}
 	return jwk, nil
 }
 
