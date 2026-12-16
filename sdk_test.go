@@ -1,6 +1,7 @@
 package sdk
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -9,6 +10,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -207,11 +209,10 @@ func TestVerifier_GetIdentity(t *testing.T) {
 	}{
 		{"custom datastore", ts.URL, newMockCache(10), nil, nil, nil, defaultAttestationHeader, goodSigner, &Identity{Email: "user@pomerium.com"}, "", false, "user@pomerium.com"},
 		{"bad JWKS url", "http://user:abc{DEf1=ghi@example.com", nil, nil, nil, nil, defaultAttestationHeader, nil, nil, "", true, ""},
-		{"can't parse empty JWT", "", nil, nil, nil, nil, defaultAttestationHeader, nil, nil, "", false, `{"error":"attestation token not found"}`},
-		{"can't parse malformed JWT", "", nil, nil, nil, nil, defaultAttestationHeader, nil, nil, "malformed", false, `{"error":"failed to parse Pomerium JWT assertion: go-jose/go-jose: compact JWS format must have three parts"}`},
+		{"can't parse empty JWT", ts.URL, nil, nil, nil, nil, defaultAttestationHeader, nil, nil, "", false, `{"error":"attestation token not found"}`},
+		{"can't parse malformed JWT", ts.URL, nil, nil, nil, nil, defaultAttestationHeader, nil, nil, "malformed", false, `{"error":"failed to parse Pomerium JWT assertion: go-jose/go-jose: compact JWS format must have three parts"}`},
 		{"bad signing key", ts.URL, nil, nil, nil, nil, defaultAttestationHeader, badSigner, &Identity{Email: "user@pomerium.com"}, "", false, `{"error":"invalid Pomerium JWT assertion signature: go-jose/go-jose: error in cryptographic primitive"}`},
 		{"good", ts.URL, nil, nil, nil, nil, defaultAttestationHeader, goodSigner, &Identity{Email: "user@pomerium.com", Claims: jwt.Claims{IssuedAt: iat, Expiry: fiveMinutesFromNow}}, "", false, "user@pomerium.com"},
-		{"good inferred verify endpoint", "", nil, nil, nil, nil, defaultAttestationHeader, goodSigner, &Identity{Email: "user@pomerium.com", Claims: jwt.Claims{Issuer: ts.URL}}, "", false, "user@pomerium.com"},
 		{"does not pass iss validation", ts.URL, nil, nil, nil, &jwt.Expected{Issuer: "pomerium"}, defaultAttestationHeader, goodSigner, &Identity{Email: "user@pomerium.com"}, "", false, "{\"error\":\"unexpected Pomerium JWT assertion claim: go-jose/go-jose/jwt: validation failed, invalid issuer claim (iss)\"}"},
 		{"does pass iss validation", ts.URL, nil, nil, nil, &jwt.Expected{Issuer: ts.URL}, defaultAttestationHeader, goodSigner, &Identity{Email: "user@pomerium.com", Claims: jwt.Claims{Issuer: ts.URL}}, "", false, "user@pomerium.com"},
 		{"good enforces sub validation", ts.URL, nil, nil, nil, &jwt.Expected{Subject: "1234"}, defaultAttestationHeader, goodSigner, &Identity{Email: "user@pomerium.com", Claims: jwt.Claims{Subject: "1234"}}, "", false, "user@pomerium.com"},
@@ -261,40 +262,48 @@ func TestVerifier_GetIdentity(t *testing.T) {
 	}
 }
 
-func TestVerifier_getVerifyEndpoint(t *testing.T) {
-	testCases := []struct {
-		issuer string
-		expect string
-	}{
-		{"example.com", "https://example.com/.well-known/pomerium/jwks.json"},
-		{"https://example.com", "https://example.com/.well-known/pomerium/jwks.json"},
-		{"http://example.com", "http://example.com/.well-known/pomerium/jwks.json"},
-		{"example.com:1234", "https://example.com:1234/.well-known/pomerium/jwks.json"},
-		{"example.com/some/path", "https://example.com/some/path"},
-	}
+func TestVerifier_JWKFetcherFunc(t *testing.T) {
+	t.Parallel()
+	pKey, err := ecdsa.GenerateKey(elliptic.P256(), cryptoRand.Reader)
+	require.NoError(t, err)
+	jwkPriv := jose.JSONWebKey{Key: pKey, Use: "sig", Algorithm: string(jose.ES256)}
+	thumbprint, err := jwkPriv.Thumbprint(crypto.SHA256)
+	require.NoError(t, err)
+	jwkPriv.KeyID = base64.URLEncoding.EncodeToString(thumbprint)
+	jwkPub := jose.JSONWebKey{Key: pKey.Public(), KeyID: jwkPriv.KeyID, Use: "sig", Algorithm: string(jose.ES256)}
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: jwkPriv}, nil)
+	require.NoError(t, err)
 
-	for _, testCase := range testCases {
-		key := []byte("01234567890123456789012345678901")
-		sig, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.HS256, Key: key}, (&jose.SignerOptions{}).WithType("JWT"))
+	b, err := json.Marshal(&Identity{Email: "user@pomerium.com"})
+	require.NoError(t, err)
+	obj, err := signer.Sign(b)
+	require.NoError(t, err)
+	serialized, err := obj.CompactSerialize()
+	require.NoError(t, err)
+
+	t.Run("good", func(t *testing.T) {
+		t.Parallel()
+		v, err := New(&Options{
+			JWKFetcherFunc: func(_ context.Context, _ *jwt.JSONWebToken, _ string) (*jose.JSONWebKey, error) {
+				return &jwkPub, nil
+			},
+		})
 		require.NoError(t, err)
-
-		raw, err := jwt.Signed(sig).Claims(jwt.Claims{
-			Subject: "subject",
-			Issuer:  testCase.issuer,
-		}).Serialize()
+		_, err = v.GetIdentity(t.Context(), serialized)
+		assert.NoError(t, err)
+	})
+	t.Run("bad", func(t *testing.T) {
+		t.Parallel()
+		e := errors.New("TEST ERROR")
+		v, err := New(&Options{
+			JWKFetcherFunc: func(_ context.Context, _ *jwt.JSONWebToken, _ string) (*jose.JSONWebKey, error) {
+				return nil, e
+			},
+		})
 		require.NoError(t, err)
-
-		tok, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.HS256})
-		require.NoError(t, err)
-
-		v, err := New(&Options{})
-		require.NoError(t, err)
-
-		actual, err := v.getVerifyEndpoint(tok)
-		require.NoError(t, err)
-
-		assert.Equal(t, testCase.expect, actual)
-	}
+		_, err = v.GetIdentity(t.Context(), serialized)
+		assert.ErrorIs(t, err, e)
+	})
 }
 
 var _ JSONWebKeyStore = &mockCache{}
