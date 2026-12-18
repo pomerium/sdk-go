@@ -44,7 +44,7 @@ update-tools() {
 
 	require-command mise
 
-	mise use --pin \
+	mise upgrade --bump --pin \
 		golang@1.27 \
 		golangci-lint@2
 
