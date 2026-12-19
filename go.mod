@@ -7,8 +7,8 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/oapi-codegen/runtime v1.9.1
-	github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261218004008-ecb5b125b7f0
-	github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261218004008-ecb5b125b7f0
+	github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261219001950-ec01a95c2d15
+	github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261219001950-ec01a95c2d15
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/grpc v1.87.0-dev
 	google.golang.org/protobuf v1.36.12
