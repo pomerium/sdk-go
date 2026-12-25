@@ -41,10 +41,10 @@ github.com/oapi-codegen/runtime v1.9.1/go.mod h1:jDd+iW9sT//NMDhIne8laRtI2Zq+z1Q
 github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 h1:GFCKgmp0tecUJ0sJuv4pzYCqS9+RGSn52M3FUwPs+uo=
 github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10/go.mod h1:t/avpk3KcrXxUnYOhZhMXJlSEyie6gQbtLq5NM3loB8=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261221131533-6f45ce9ca5ab h1:5QyHPx3YiaO5Qhxb4CQhjFBqc8ZSvaaXmhLN+TMBUhA=
-github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261221131533-6f45ce9ca5ab/go.mod h1:bsI6n7mlUvVI4zBwIZbr9LhcrKhmJQgDkZXgpLIQCzo=
-github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261221131533-6f45ce9ca5ab h1:mdbkNFDVt9rAj1tN5MgL3+aFsv82lHDTNaUhC6O4WDg=
-github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261221131533-6f45ce9ca5ab/go.mod h1:sANfSyhsIXJimtZYz1qMGVstinZvvrJfsFQ3E1fvjB8=
+github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261224025309-694ee784310f h1:5KEJoLW1WypyGkiwLRCB/Ir9kVPhEToWqMlifki5aak=
+github.com/pomerium/pomerium/pkg/grpc/config v0.34.1-0.20261224025309-694ee784310f/go.mod h1:bsI6n7mlUvVI4zBwIZbr9LhcrKhmJQgDkZXgpLIQCzo=
+github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261224025309-694ee784310f h1:zOSlrKlnzAf7y9J5phclws/4VkrB108oJMAtIdxrCQE=
+github.com/pomerium/pomerium/pkg/grpc/databroker v0.34.1-0.20261224025309-694ee784310f/go.mod h1:sANfSyhsIXJimtZYz1qMGVstinZvvrJfsFQ3E1fvjB8=
 github.com/rs/zerolog v1.35.1 h1:m7xQeoiLIiV0BCEY4Hs+j2NG4Gp2o2KPKmhnnLiazKI=
 github.com/rs/zerolog v1.35.1/go.mod h1:EjML9kdfa/RMA7h/6z6pYmq1ykOuA8/mjWaEvGI+jcw=
 github.com/spkg/bom v0.0.0-20160624110644-59b7046e48ad/go.mod h1:qLr4V1qq6nMqFKkMo8ZTx3f+BZEkzsRUY10Xsm2mwU0=
